@@ -1,3 +1,4 @@
+
 {% extends "base.html"%}
 {% load static %}
 
@@ -11,84 +12,80 @@
 {{ geojson|json_script:"geojson-data" }}
 {{ pollution_scale|json_script:"pollution-scale" }}
 
-<div id="map"></div>
+<div id="dashboard">
+    <div id="map"></div>
 
-<div id="info_panel">
-    <h3>Zanieczyszczenia</h3>
-    <div id="pollution">
-        <div id="left">
-            <ul>
-                {% for pollutant in pollution.left %}
-                    <li>
-                        <input type="radio" name="pollutant" value="{{ pollutant }}" autocomplete="off">
-                        <label>{{ pollutant }}</label>
-                    </li>
-                {% endfor %}
-            </ul>
+    <div id="info_panel">
+        <h3>Zanieczyszczenia</h3>
+        <div id="pollution">
+            <div id="left">
+                <ul>
+                    {% for pollutant in pollution.left %}
+                        <li>
+                            <input type="radio" name="pollutant" value="{{ pollutant }}" autocomplete="off">
+                            <label>{{ pollutant }}</label>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div id="middle">
+                <ul>
+                    {% for pollutant in pollution.middle %}
+                        <li>
+                            <input type="radio" name="pollutant" value="{{ pollutant }}" autocomplete="off">
+                            <label>{{ pollutant }}</label>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div id="right">
+                <ul>
+                    {% for pollutant in pollution.right %}
+                        <li>
+                            <input type="radio" name="pollutant" value="{{ pollutant }}" autocomplete="off">
+                            <label>{{ pollutant }}</label>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
         </div>
-        <div id="middle">
-            <ul>
-                {% for pollutant in pollution.middle %}
-                    <li>
-                        <input type="radio" name="pollutant" value="{{ pollutant }}" autocomplete="off">
-                        <label>{{ pollutant }}</label>
-                    </li>
+
+        <h3>Legenda</h3>
+        <div id="legend"></div>
+
+        <div id="year_select">
+            <label>Rok</label>
+            <select id="year">
+                {% for year in years %}
+                    <option value="{{ year }}">{{ year }}</option>
                 {% endfor %}
-            </ul>
+            </select>
         </div>
-        <div id="right">
-            <ul>
-                {% for pollutant in pollution.right %}
-                    <li>
-                        <input type="radio" name="pollutant" value="{{ pollutant }}" autocomplete="off">
-                        <label>{{ pollutant }}</label>
-                    </li>
-                {% endfor %}
-            </ul>
+
+        <div id="month_select">
+            <label>Miesiąc</label>
+            <select id="month">
+                <option value="1">Styczeń</option>
+                <option value="2">Luty</option>
+                <option value="3">Marzec</option>
+                <option value="4">Kwiecień</option>
+                <option value="5">Maj</option>
+                <option value="6">Czerwiec</option>
+                <option value="7">Lipiec</option>
+                <option value="8">Sierpień</option>
+                <option value="9">Wrzesień</option>
+                <option value="10">Październik</option>
+                <option value="11">Listopad</option>
+                <option value="12">Grudzień</option>
+            </select>
         </div>
     </div>
+</div>
 
-    <h3>Legenda</h3>
-    <div id="legend"></div>
-
-    <div id="year_select">
-        <label>Rok</label>
-        <select id="year">
-            {% for year in years %}
-                <option value="{{ year }}">{{ year }}</option>
-            {% endfor %}
-        </select>
-    </div>
-
-    <div id="month_select">
-        <label>Miesiąc</label>
-        <select id="month">
-            <option value="1">Styczeń</option>
-            <option value="2">Luty</option>
-            <option value="3">Marzec</option>
-            <option value="4">Kwiecień</option>
-            <option value="5">Maj</option>
-            <option value="6">Czerwiec</option>
-            <option value="7">Lipiec</option>
-            <option value="8">Sierpień</option>
-            <option value="9">Wrzesień</option>
-            <option value="10">Październik</option>
-            <option value="11">Listopad</option>
-            <option value="12">Grudzień</option>
-        </select>
-    </div>
-
-        <h3>Średnie wartości</h3>
+<div id="table_section">
+    <h3 id="table_title" style="display: none;">Średnie wartości</h3>
     <div id="table">
-        <table id="pollution_table">
-            <thead>
-                <tr>
-                    <th>Województwo</th>
-                    <th id="pollutant_header">-</th>
-                </tr>
-            </thead>
-            <tbody id="table_body"></tbody>
-        </table>
+        <div id="table_body"></div>
     </div>
 </div>
 {% endblock %}
@@ -105,6 +102,11 @@ const map = L.map('map', {
 });
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+setTimeout(() => {
+    map.invalidateSize();
+}, 200);
+
 const geojsonData = JSON.parse(document.getElementById("geojson-data").textContent);
 L.geoJSON(geojsonData).addTo(map);
 const coordProvinces = JSON.parse(document.getElementById("coord-provinces").textContent);
@@ -187,9 +189,9 @@ function renderLegend(pollutant) {
 }
 
 function renderTable(data, pollutant) {
-    document.getElementById("pollutant_header").textContent = pollutant;
     const tableBody = document.getElementById("table_body");
     tableBody.innerHTML = "";
+    document.getElementById("table_title").style.display = "block";
     const provinces = coordProvinces.features.map(f => f.properties.name);
     provinces.forEach(province => {
         const rawValue = data[province];
@@ -199,12 +201,13 @@ function renderTable(data, pollutant) {
         } else {
             value = "-";
         }
-        const row = document.createElement("tr");
-        row.innerHTML = `
-            <td>${province}</td>
-            <td>${value}</td>
+        const card = document.createElement("div");
+        card.className = "province_card";
+        card.innerHTML = `
+            <div class="province_name">${province}</div>
+            <div class="province_value">${value}</div>
         `;
-        tableBody.appendChild(row);
+        tableBody.appendChild(card);
     });
 }
 
