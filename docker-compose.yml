@@ -1,30 +1,10 @@
 services:
-  db:
-    image: postgres:16
-    container_name: postgres_db
-    restart: always
-    environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d air_pollution"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   web:
     build:
       context: ./air_quality_evolution_map
     container_name: django_app
     restart: always
     env_file: .env
-    volumes:
-      - ./air_quality_evolution_map:/app
     ports:
       - "8000:8000"
     depends_on:
@@ -35,6 +15,24 @@ services:
       python manage.py migrate &&
       python manage.py runserver 0.0.0.0:8000
       "
+
+  db:
+    image: postgres:16
+    container_name: air_quality_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   postgres_data:
